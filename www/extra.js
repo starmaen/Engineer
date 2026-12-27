@@ -31,3 +31,32 @@ function acc(){const J=Core.journal(S),nm=a=>a.startsWith('ع:')?esc(name('parti
  +table(['الحساب','الرصيد (+ مدين / - دائن)'],[...new Set(J.flatMap(x=>[x[2],x[3]]))].map(a=>[nm(a),Core.account(J,a)]))+'<b>دفتر اليومية</b>'+table(['التاريخ','رقم','مدين','دائن','المبلغ'],J.map(x=>[x[0],x[1],nm(x[2]),nm(x[3]),x[4]]))
  +`<div class="c">إقفال السنة المالية<input type="date" id="cd"><button onclick="closing()">إقفال وتدوير</button></div>`}
 async function closing(){const date=$('#cd').value;if(!date||!confirm('خذ نسخة احتياطية أولاً. متابعة الإقفال؟'))return;try{S=Core.closeYear(S,date);await save();acc()}catch(e){alert(e.message)}}
+
+// شجرة التصنيفات، والمادة = الاسم + المواصفة + الماركة
+DEF.cats=[];let EI=null,EP=null;
+function fix(){S.cats??=[];for(const i of S.items){if(i.base!==undefined)continue;i.base=i.name;i.spec=i.brand='';const n=(i.cat||'').trim();let c=S.cats.find(x=>x.name===n);if(n&&!c)S.cats.push(c={id:uid(),name:n,parent:''});i.cat=c?c.id:''}}
+function tree(p='',d=0){return S.cats.filter(c=>c.parent===p).flatMap(c=>[{...c,label:'— '.repeat(d)+c.name},...tree(c.id,d+1)])}
+const used=id=>[...S.docs,...(S.archive||[]).flatMap(a=>a.docs)].some(d=>d.party===id||(d.lines||[]).some(l=>l.item===id));
+async function remove(list,id){const x=S[list].find(v=>v.id===id),u=used(id);
+ if(!confirm(u?`«${x.name}» مستخدم في فواتير، سيُخفى من القوائم وتبقى حساباته. متابعة؟`:`حذف «${x.name}» نهائياً${+x.opening?' مع رصيده الافتتاحي':''}؟`))return;
+ if(u)x.hidden=true;else S[list]=S[list].filter(v=>v.id!==id);await save();list==='items'?item():party()}
+async function unhide(list,id){delete S[list].find(v=>v.id===id).hidden;await save();list==='items'?item():party()}
+const acts=(l,x,ed)=>`<button onclick="${ed}='${x.id}';${l==='items'?'item':'party'}()">تعديل</button> `+(x.hidden?`<button onclick="unhide('${l}','${x.id}')">إظهار</button>`:`<button onclick="remove('${l}','${x.id}')">حذف</button>`);
+item=()=>{fix();const e=S.items.find(i=>i.id===EI)||{},T=tree();
+ m.innerHTML=`<div class="c"><b>تصنيف جديد</b><input id="cn" placeholder="مثال: اسمنت"><select id="cp">${opts([['','تصنيف رئيسي'],...T.map(c=>[c.id,'ضمن: '+c.label])])}</select><button onclick="addCat()">+ تصنيف</button></div>`
+ +table(['التصنيف',''],T.map(c=>[esc(c.label),`<button onclick="renCat('${c.id}')">تعديل</button> <button onclick="delCat('${c.id}')">حذف</button>`]))
+ +`<div class="c"><b>${e.id?'تعديل مادة':'مادة جديدة'}</b><select id="ct">${opts([['','اختر التصنيف'],...T.map(c=>[c.id,c.label])],e.cat)}</select><input id="nm" placeholder="المادة: اسمنت" value="${esc(e.base)}"><input id="sp" placeholder="المواصفة: أبيض / أسود" value="${esc(e.spec)}"><input id="br" placeholder="الماركة" value="${esc(e.brand)}"><select id="un">${opts(S.units,e.unit)}</select><input id="sl" type="number" placeholder="سعر البيع" value="${e.sale||''}"><button onclick="addItem()">حفظ المادة</button></div>`
+ +table(['المادة','التصنيف','الوحدة',''],S.items.map(i=>[esc(i.name)+(i.hidden?' (مخفية)':''),esc((S.cats.find(c=>c.id===i.cat)||{}).name||'-'),esc(i.unit),acts('items',i,'EI')]))};
+addItem=async()=>{const v=k=>$('#'+k).value.trim();if(!v('nm'))return;const d={cat:v('ct'),base:v('nm'),spec:v('sp'),brand:v('br'),unit:v('un'),sale:+v('sl')};d.name=[d.base,d.spec,d.brand].filter(Boolean).join(' - ');
+ if(S.items.some(i=>i.id!==EI&&i.name===d.name))return alert('هذه المادة موجودة');const e=S.items.find(i=>i.id===EI);e?Object.assign(e,d):S.items.push({id:uid(),...d});EI=null;await save();item()};
+async function addCat(){const n=$('#cn').value.trim();if(!n)return;S.cats.push({id:uid(),name:n,parent:$('#cp').value});await save();item()}
+async function renCat(id){const c=S.cats.find(x=>x.id===id);m.querySelector('#cn').value=c.name;const b=m.querySelector('#cn').parentElement.querySelector('button');b.textContent='حفظ الاسم';b.onclick=async()=>{c.name=$('#cn').value.trim()||c.name;await save();item()};scrollTo(0,0)}
+async function delCat(id){if(S.cats.some(c=>c.parent===id)||S.items.some(i=>i.cat===id))return alert('انقل أو احذف ما بداخل التصنيف أولاً');if(!confirm('حذف التصنيف؟'))return;S.cats=S.cats.filter(c=>c.id!==id);await save();item()}
+party=()=>{const e=S.parties.find(p=>p.id===EP)||{};
+ m.innerHTML=`<div class="c"><select id="ro">${opts(['مورد','زبون'],e.role)}</select><select id="ki">${opts(['شركة','فرد'],e.kind)}</select>`+[['nm','الاسم','name'],['cn','اسم الشركة','company'],['ad','العنوان المفصل','address'],['ph','أرقام الهواتف','phone'],['op','رصيد أول المدة (+ لنا / - علينا)','opening']].map(([i,h,k])=>`<input id="${i}" placeholder="${h}" value="${esc(e[k]||'')}">`).join('')+`<button onclick="addParty()">حفظ البطاقة</button></div>`
+ +table(['الاسم','النوع','الهاتف',''],S.parties.map(p=>[esc(p.name)+(p.hidden?' (مخفي)':''),esc(p.role+' / '+p.kind),esc(p.phone),acts('parties',p,'EP')]))};
+addParty=async()=>{const v=i=>$('#'+i).value.trim();if(!v('nm'))return;const d={role:v('ro'),kind:v('ki'),name:v('nm'),company:v('cn'),address:v('ad'),phone:v('ph'),opening:+v('op')||0};const e=S.parties.find(p=>p.id===EP);e?Object.assign(e,d):S.parties.push({id:uid(),...d});EP=null;await save();party()};
+const prevForm=form;form=()=>{fix();prevForm();for(const o of m.querySelectorAll('option')){const x=[...S.items,...S.parties].find(v=>v.id===o.value);if(x?.hidden&&o.value!==D.party)o.remove()}};
+// حذف المستودعات والوحدات وأنواع المصاريف المضافة بالخطأ
+const prevSet=set;set=()=>{prevSet();m.insertAdjacentHTML('beforeend','<b>حذف من القوائم</b>'+table(['العنصر',''],['warehouses','units','buyExp','sellExp'].flatMap(k=>S[k].map((v,i)=>[esc(v)+' <small>('+{warehouses:'مستودع',units:'وحدة',buyExp:'مصروف شراء',sellExp:'مصروف بيع'}[k]+')</small>',`<button onclick="delVal('${k}',${i})">حذف</button>`]))))};
+async function delVal(k,i){const v=S[k][i];if(S[k].length<2)return alert('يجب إبقاء عنصر واحد');if(k==='warehouses'&&S.docs.some(d=>d.wh===v))return alert('المستودع فيه قيود');if(!confirm('حذف '+v+'؟'))return;S[k].splice(i,1);await save();set()}
