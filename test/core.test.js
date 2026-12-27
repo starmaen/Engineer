@@ -1,0 +1,8 @@
+require('../www/core.js');const a=require('assert');
+const S={parties:[{id:'s'},{id:'c'}],docs:[
+{id:1,no:1,type:'buy',date:'2026-01-01',wh:'w',party:'s',paid:500,lines:[{item:'x',qty:10,price:100}],expenses:[{amount:100}]},
+{id:2,no:2,type:'sell',date:'2026-01-02',wh:'w',party:'c',paid:0,lines:[{item:'x',qty:4,price:150}],expenses:[{amount:20}]},
+{id:3,no:3,type:'loss',date:'2026-01-03',wh:'w',lines:[{item:'x',qty:1,price:0}]}]};
+const c=Core.compute(S);
+a.equal(c.docs[1].profit,140);a.equal(c.lots[0].left,5);a.equal(c.bal.s,-500);a.equal(c.bal.c,600);a.equal(c.docs[2].profit,-110);a.equal(c.errors.length,0);
+console.log('OK');
