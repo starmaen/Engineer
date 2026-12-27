@@ -6,3 +6,6 @@ const S={parties:[{id:'s'},{id:'c'}],docs:[
 const c=Core.compute(S);
 a.equal(c.docs[1].profit,140);a.equal(c.lots[0].left,5);a.equal(c.bal.s,-500);a.equal(c.bal.c,600);a.equal(c.docs[2].profit,-110);a.equal(c.errors.length,0);
 console.log('OK');
+const F={seq:3,openCash:1000,parties:S.parties,docs:S.docs},J=Core.journal(F),N=Core.closeYear(F,'2026-12-31');
+a.equal(Core.account(J,'الصندوق'),380);a.equal(Core.account(J,'المخزون'),550);
+a.equal(Core.account(Core.journal(N),'المخزون'),550);a.equal(N.openCash,380);a.equal(Core.compute(N).bal.c,600);console.log('OK close');
