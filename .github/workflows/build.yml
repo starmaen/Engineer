@@ -12,6 +12,8 @@ jobs:
         with: {distribution: temurin, java-version: 17}
       - run: node test/core.test.js && npm install && npx cap add android
       - run: |
+          trap 'c=$?; [ $c = 0 ] || echo "::error::$(grep -v "^ *at " /tmp/b.log | tail -c 3000 | sed -z "s/%/%25/g;s/\r//g;s/\n/%0A/g")"' EXIT
+          exec > >(tee /tmp/b.log) 2>&1
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
           cp -r res/* android/app/src/main/res/
           sed -i "s/versionCode 1$/versionCode $GITHUB_RUN_NUMBER/;s/versionName \"1.0\"/versionName \"1.0.$GITHUB_RUN_NUMBER\"/" android/app/build.gradle
