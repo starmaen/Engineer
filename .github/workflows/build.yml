@@ -33,6 +33,8 @@ jobs:
       - shell: bash
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
+          trap 'c=$?; [ $c = 0 ] || echo "::error::$(tail -c 3000 $RUNNER_TEMP/b.log | sed -z "s/%/%25/g;s/\r//g;s/\n/%0A/g")"' EXIT
+          exec > >(tee $RUNNER_TEMP/b.log) 2>&1
           cp -r www desktop/www && cd desktop
           npm install
           npm version --no-git-tag-version 1.0.$GITHUB_RUN_NUMBER
