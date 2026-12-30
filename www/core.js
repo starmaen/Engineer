@@ -49,3 +49,15 @@ function closeYear(S,date){if(S.docs.some(d=>d.date>date))throw Error('توجد 
  return {...S,seq:no,openCash:account(journal(S),'الصندوق'),parties:S.parties.map(p=>({...p,opening:c.bal[p.id]})),docs,archive:[...(S.archive||[]),{date,docs:S.docs,openCash:S.openCash,parties:S.parties}]}}
 g.Core={compute,journal,account,closeYear,r};
 })(typeof window!=='undefined'?window:globalThis);
+// دمج ثلاثي: base آخر مزامنة، pc الأساس، ph الهاتف
+(function(C){C.merge=(base,pc,ph,def)=>{const B={...def,...base},J=JSON.stringify,same=(a,b)=>(a&&J({...a,no:0}))===(b&&J({...b,no:0})),map=a=>new Map((a||[]).map(x=>[x.id,x])),out={...pc},conflicts=[];
+ const diff=k=>{const b=map(B[k]),p=map(pc[k]),h=map(ph[k]),res=new Map(p);for(const id of new Set([...p.keys(),...h.keys()])){const x=p.get(id),y=h.get(id),o=b.get(id);if(same(y,o)||same(x,y))continue;if(same(x,o))y?res.set(id,y):res.delete(id);else conflicts.push({kind:k,data:y||{...x,deleted:true}})}return res};
+ for(const k of['items','parties','cats'])out[k]=[...diff(k).values()];
+ for(const k of['warehouses','units','buyExp','sellExp','currencies','methods','payers']){const b=B[k]||[],p=pc[k]||[],h=ph[k]||[];out[k]=[...p.filter(v=>!(b.includes(v)&&!h.includes(v))),...h.filter(v=>!b.includes(v)&&!p.includes(v))]}
+ for(const k of['company','currency','openCash'])if(ph[k]!==B[k]&&pc[k]===B[k])out[k]=ph[k];
+ const res=diff('docs'),P=map(pc.docs),closed=(pc.archive||[]).reduce((m,a)=>a.date>m?a.date:m,'');let docs=[...pc.docs],seq=pc.seq;
+ for(const d of [...res.values()].filter(d=>P.get(d.id)!==d).sort((a,b)=>a.no-b.no)){const old=P.get(d.id),n=old?{...d,no:old.no}:{...d,no:seq+1},next=old?docs.map(x=>x.id===d.id?n:x):[...docs,n];
+  if((!old&&closed&&d.date<=closed)||C.compute({...out,docs:next}).errors.length){conflicts.push({kind:'docs',data:d});continue}docs=next;if(!old)seq++}
+ out.docs=docs;out.seq=seq;
+ for(const d of docs)for(const[k,id]of[['parties',d.party],...(d.lines||[]).map(l=>['items',l.item])])if(id&&!out[k].some(x=>x.id===id)){const x=[...(ph[k]||[]),...(B[k]||[])].find(v=>v.id===id);if(x)out[k].push(x)}
+ return{state:out,conflicts}}})(typeof window!=='undefined'?window.Core:globalThis.Core);

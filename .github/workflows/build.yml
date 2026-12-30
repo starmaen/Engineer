@@ -15,6 +15,7 @@ jobs:
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
           cp -r res/* android/app/src/main/res/
           sed -i "s/versionCode 1$/versionCode $GITHUB_RUN_NUMBER/;s/versionName \"1.0\"/versionName \"1.0.$GITHUB_RUN_NUMBER\"/" android/app/build.gradle
+          sed -i "s/<application/<application android:usesCleartextTraffic=\"true\"/" android/app/src/main/AndroidManifest.xml
           npx cap sync android && cd android && ./gradlew assembleRelease
       - env: {KS: "${{ secrets.KEYSTORE_B64 }}", PW: "${{ secrets.KEYSTORE_PASS }}", GH_TOKEN: "${{ github.token }}"}
         run: |
