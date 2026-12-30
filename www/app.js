@@ -7,7 +7,7 @@ const opts=(a,sel)=>a.map(x=>{const[v,t]=Array.isArray(x)?x:[x,x];return`<option
 const name=(a,id)=>(S[a].find(x=>x.id===id)||{}).name||'-';
 const table=(h,rows)=>`<div class="c" style="overflow:auto"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table></div>`;
 const tx=(mode,f)=>new Promise((ok,no)=>{const t=db.transaction('kv',mode),q=f(t.objectStore('kv'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)});
-const save=()=>tx('readwrite',s=>s.put(S,'state'));
+let save=()=>tx('readwrite',s=>s.put(S,'state'));
 // الترقيات المستقبلية تضاف هنا دون حذف البيانات
 const migrate=s=>({...structuredClone(DEF),...s});
 const TABS={buy:'شراء',sell:'بيع',loss:'إتلاف',pay:'سند',stock:'المستودع',rep:'التقارير',party:'العملاء',item:'المواد',set:'الإعدادات'};
@@ -50,4 +50,4 @@ async function addTo(k){const v=$('#'+k).value.trim();if(v&&!S[k].includes(v)){S
 async function backup(){const{Filesystem:F,Share}=window.Capacitor.Plugins;const r=await F.writeFile({path:`engineer-${today()}.json`,data:JSON.stringify(S),directory:'CACHE',encoding:'utf8'});await Share.share({files:[r.uri]})}
 async function restore(el){try{const s=JSON.parse(await el.files[0].text());if(!Array.isArray(s.docs))throw 0;if(!confirm('استبدال البيانات الحالية؟'))return;S=migrate(s);await save();go('set')}catch(e){alert('ملف غير صالح')}}
 const req=indexedDB.open('engineer',1);req.onupgradeneeded=()=>req.result.createObjectStore('kv');
-req.onsuccess=async()=>{db=req.result;S=migrate(await tx('readonly',s=>s.get('state'))||{});login()};
+req.onsuccess=async()=>{db=req.result;S=migrate(await tx('readonly',s=>s.get('state'))||{});if(document.readyState!=='complete')await new Promise(r=>addEventListener('load',r));login()};
